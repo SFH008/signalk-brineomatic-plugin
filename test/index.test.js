@@ -12,6 +12,39 @@ function close(actual, expected, msg) {
   );
 }
 
+test("backs off an unreachable board and cancels retries when stopped", (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const app = createFakeApp();
+  const plugin = createPlugin(app);
+  const board = plugin.createYarrboard("wm.local");
+  let attempts = 0;
+  board.connect = () => {
+    attempts++;
+    board._onerror({ error: { code: "ECONNREFUSED" } });
+    board._onclose({ code: 1006 });
+  };
+  board.start();
+  assert.equal(attempts, 1);
+  assert.equal(board.status(), "RETRYING");
+  assert.equal(app.errors.length, 1);
+  assert.match(app.errors[0], /ECONNREFUSED/);
+  for (const delay of [5000, 10000, 20000, 40000, 60000, 60000]) {
+    const previous = attempts;
+    t.mock.timers.tick(delay - 1);
+    assert.equal(attempts, previous);
+    t.mock.timers.tick(1);
+    assert.equal(attempts, previous + 1);
+  }
+  assert.equal(app.errors.length, 1);
+  board.receivedTelemetry();
+  assert.equal(board.retryDelay, 5000);
+  assert.equal(board.offline, false);
+  board.close();
+  t.mock.timers.tick(120000);
+  assert.equal(attempts, 7);
+  assert.equal(board.status(), "IDLE");
+});
+
 test("plugin metadata and schema", () => {
   const plugin = createPlugin(createFakeApp());
 

@@ -4,11 +4,13 @@ SignalK plugin for interfacing with [Brineomatic](https://brineomatic.com) water
 
 ## SFH008 controls and alarms
 
-This branch builds on upstream v1.5.0. The package version `1.5.0+sfh.5` uses SemVer build metadata, so Signal K treats it as the same precedence as upstream `1.5.0` and still offers newer upstream releases.
+This branch builds on upstream v1.5.0. The package version `1.5.0+sfh.6` uses SemVer build metadata, so Signal K treats it as the same precedence as upstream `1.5.0` and still offers newer upstream releases.
 
 Open **Brineomatic** from Signal K Webapps. Each board exposes the momentary controls `watermaker.<boardname>.controls.{start,stop,flush}.state`. Write `1` or `true` to activate a control.
 
 Freeboard-SK versions that support Plotter Extensions and floating windows show a Brineomatic water-drop button on the map toolbar while the server plugin is enabled. It opens the same dashboard over the chart and uses the signed-in user's Signal K permissions.
+
+An unreachable board is logged once per outage. Its connection retries after 5, 10, 20, and 40 seconds, then at 60-second intervals. WebSocket handshakes time out after 10 seconds. Live board telemetry resets the retry delay. Board polling stops while disconnected, and stopping the plugin cancels pending retries.
 
 Firmware `ERR_*` results raise native audible and visual alarms at `notifications.watermaker.<boardname>.<ERR_CODE>`. A successful result clears that operation's fault. The board firmware handles equipment shutdown.
 

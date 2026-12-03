@@ -1,4 +1,5 @@
 const YarrboardClient = require("yarrboard-client");
+const BoardConnection = require("./board-connection.js");
 const { SignalKBus } = require("./signalk-bus.js");
 const { BoardProxyManager } = require("./board-proxy.js");
 const { N2KPublisher } = require("./n2k-publisher.js");
@@ -286,15 +287,17 @@ module.exports = function (app) {
   };
 
   plugin.createYarrboard = function (hostname, username = "admin", password = "admin", require_login = false, use_ssl = false, update_interval = 1000) {
-    var yb = new YarrboardClient(hostname, username, password, require_login, use_ssl);
+    var yb = new BoardConnection(app, hostname, username, password, require_login, use_ssl);
     yb.bus = plugin.bus;
     yb.update_interval = update_interval;
 
     yb.onmessage = function (data) {
       controls.handleMessage(this, data);
-      if (data.msg == "update")
+      if (data.msg == "update") {
+        if (this.config && data.brineomatic === true && typeof data.status === "string")
+          this.receivedTelemetry();
         this.handleUpdate(data);
-      else if (data.msg == "config")
+      } else if (data.msg == "config")
         this.handleConfig(data);
       else if (data.msg == "stats")
         this.handleStats(data);
@@ -308,23 +311,7 @@ module.exports = function (app) {
 
     yb.onopen = function (_event) {
       this.getConfig();
-      this.startUpdatePoller(this.update_interval);
-      this.startStatsPoller(60000);
-    };
-
-    // Stats change slowly (lifetime totals), so poll them once a minute rather
-    // than on the fast update interval. Recurses via setTimeout and stops on its
-    // own once the socket closes, mirroring the client's update poller.
-    yb.startStatsPoller = function (stats_interval) {
-      this.statsInterval = stats_interval;
-      this._statsPoller();
-    };
-
-    yb._statsPoller = function () {
-      if (this.isOpen()) {
-        this.getStats();
-        setTimeout(this._statsPoller.bind(this), this.statsInterval);
-      }
+      this.startPolling(this.update_interval);
     };
 
     yb.queueDeltasAndUpdates = function (data) {
