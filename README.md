@@ -4,7 +4,7 @@ SignalK plugin for interfacing with [Brineomatic](https://brineomatic.com) water
 
 ## SFH008 controls and alarms
 
-This branch builds on upstream v1.5.0. The package version `1.5.0+sfh.7` uses SemVer build metadata, so Signal K treats it as the same precedence as upstream `1.5.0` and still offers newer upstream releases.
+This branch builds on upstream v1.5.0. The package version `1.5.0+sfh.8` uses SemVer build metadata, so Signal K treats it as the same precedence as upstream `1.5.0` and still offers newer upstream releases.
 
 Open **Brineomatic** from Signal K Webapps. Each board exposes the momentary controls `watermaker.<boardname>.controls.{start,stop,flush}.state`. Write `1` or `true` to activate a control.
 
@@ -12,7 +12,7 @@ Freeboard-SK versions that support Plotter Extensions and floating windows show 
 
 An unreachable board is logged once per outage. Its connection retries after 5, 10, 20, and 40 seconds, then at 60-second intervals. WebSocket handshakes time out after 10 seconds. Live board telemetry resets the retry delay. Board polling stops while disconnected, and stopping the plugin cancels pending retries.
 
-The **Firmware status** panel shows the last 40 operational messages received from each board's Yarrboard WebSocket debug stream, such as pump startup, pressure checks, and shutdown. Timestamps record when Signal K received each message. History stays in memory and remains visible when a board disconnects.
+The **Watermaker Status** panel shows the last 40 operational messages received from each board's Yarrboard WebSocket debug stream, such as pump startup, pressure checks, and shutdown. Timestamps record when Signal K received each message. History stays in memory and remains visible when a board disconnects.
 
 Firmware `ERR_*` results raise native audible and visual alarms at `notifications.watermaker.<boardname>.<ERR_CODE>`. A successful result clears that operation's fault. The board firmware handles equipment shutdown.
 

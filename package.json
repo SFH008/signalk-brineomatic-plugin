@@ -1,6 +1,6 @@
 {
   "name": "signalk-brineomatic-plugin",
-  "version": "1.5.0+sfh.7",
+  "version": "1.5.0+sfh.8",
   "description": "Open hardware watermaker controller.  Data, control, and remote access.",
   "main": "src/index.js",
   "files": [

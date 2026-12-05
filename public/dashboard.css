@@ -67,6 +67,16 @@ button:not(:disabled):hover { background: #202a2b; }
   overflow-wrap: anywhere;
 }
 #firmware-events time { color: var(--muted); font: .8rem ui-monospace, monospace; align-self: baseline; }
+@media (min-width: 691px) {
+  .firmware-panel { display: flex; flex-direction: column; }
+  #firmware-events {
+    /* Let the controls set the row height while the list fills the remaining space. */
+    contain: size;
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+  }
+}
 #sensors { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #outputs { grid-template-columns: 1fr; }
 .tile { background: #0a0c0c; border: 1px solid var(--line); min-width: 0; padding: 12px; }
