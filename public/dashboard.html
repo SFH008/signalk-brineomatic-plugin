@@ -21,18 +21,25 @@
           <a href="index.html?proxy=1">Device interface</a>
         </nav>
       </header>
-      <section class="panel" aria-labelledby="control-heading">
-        <div class="section-heading">
-          <h2 id="control-heading">Controls</h2>
-          <div id="actions">
-            <button data-action="start" disabled>Start</button>
-            <button data-action="stop" disabled>Stop</button>
-            <button data-action="flush" disabled>Flush</button>
+      <div class="panel control-box">
+        <section aria-labelledby="control-heading">
+          <div class="section-heading">
+            <h2 id="control-heading">Controls</h2>
+            <div id="actions">
+              <button data-action="start" disabled>Start</button>
+              <button data-action="stop" disabled>Stop</button>
+              <button data-action="flush" disabled>Flush</button>
+            </div>
           </div>
-        </div>
-        <div id="feedback" role="status" hidden></div>
-        <dl id="controls" class="grid"></dl>
-      </section>
+          <div id="feedback" role="status" hidden></div>
+          <dl id="controls" class="grid"></dl>
+        </section>
+        <section class="firmware-panel" aria-labelledby="firmware-heading">
+          <h2 id="firmware-heading">Firmware status</h2>
+          <p id="firmware-status" role="status"></p>
+          <ol id="firmware-events" aria-label="Recent firmware messages"></ol>
+        </section>
+      </div>
       <div class="detail">
         <section class="panel" aria-labelledby="sensor-heading">
           <h2 id="sensor-heading">Sensors</h2>

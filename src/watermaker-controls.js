@@ -116,6 +116,7 @@ module.exports = function createControls(app, plugin) {
           live: Boolean(update),
           busy: Boolean(board.pendingControl),
           telemetry,
+          firmwareEvents: board.firmwareEvents,
           actions: Object.fromEntries(Object.keys(actions).map((action) => [action, available(board, action)])),
         };
       }));

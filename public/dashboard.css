@@ -47,6 +47,26 @@ button:not(:disabled):hover { background: #202a2b; }
 }
 .detail { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; margin-top: 16px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 136px), 1fr)); gap: 8px; margin: 16px 0 0; }
+.control-box { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+#controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.firmware-panel { border-inline-start: 1px solid var(--line); padding-inline-start: 16px; min-width: 0; }
+#firmware-status { font-size: .85rem; }
+#firmware-events {
+  max-height: 10.5rem;
+  overflow: auto;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+#firmware-events li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+#firmware-events time { color: var(--muted); font: .8rem ui-monospace, monospace; align-self: baseline; }
 #sensors { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 #outputs { grid-template-columns: 1fr; }
 .tile { background: #0a0c0c; border: 1px solid var(--line); min-width: 0; padding: 12px; }
@@ -72,6 +92,8 @@ dialog p { color: inherit; margin: 0 0 16px; }
 #confirm-submit { --accent: var(--teal); }
 @media (max-width: 690px) {
   .detail { grid-template-columns: 1fr; }
+  .control-box { grid-template-columns: 1fr; }
+  .firmware-panel { border-inline-start: 0; border-top: 1px solid var(--line); padding: 12px 0 0; }
   #sensors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -84,7 +106,6 @@ dialog p { color: inherit; margin: 0 0 16px; }
 .embedded .tile { padding: 8px; }
 .embedded dd { margin-top: 4px; font-size: 1rem; }
 @media (min-width: 820px) {
-  .embedded #controls { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .embedded #sensors { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (min-width: 560px) and (max-width: 690px) {

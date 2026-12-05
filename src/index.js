@@ -1,5 +1,6 @@
 const YarrboardClient = require("yarrboard-client");
 const BoardConnection = require("./board-connection.js");
+const recordFirmwareStatus = require("./firmware-status.js");
 const { SignalKBus } = require("./signalk-bus.js");
 const { BoardProxyManager } = require("./board-proxy.js");
 const { N2KPublisher } = require("./n2k-publisher.js");
@@ -290,8 +291,10 @@ module.exports = function (app) {
     var yb = new BoardConnection(app, hostname, username, password, require_login, use_ssl);
     yb.bus = plugin.bus;
     yb.update_interval = update_interval;
+    yb.firmwareEvents = [];
 
     yb.onmessage = function (data) {
+      recordFirmwareStatus(this.firmwareEvents, data.debug);
       controls.handleMessage(this, data);
       if (data.msg == "update") {
         if (this.config && data.brineomatic === true && typeof data.status === "string")

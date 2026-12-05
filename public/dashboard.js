@@ -5,6 +5,9 @@ if (window.self !== window.top)
 const select = document.querySelector("#board");
 const connection = document.querySelector("#connection");
 const feedback = document.querySelector("#feedback");
+const firmwareStatus = document.querySelector("#firmware-status");
+const firmwareEvents = document.querySelector("#firmware-events");
+const eventTime = new Intl.DateTimeFormat(undefined, { timeStyle: "medium" });
 const buttons = [...document.querySelectorAll("[data-action]")];
 const confirmation = document.querySelector("#confirm-operation");
 const confirmMessage = document.querySelector("#confirm-message");
@@ -69,6 +72,7 @@ let pending = false;
 let loadError = "";
 let previousOptions = "";
 let refreshId = 0;
+let renderedEvents = "";
 const selected = () => boards.find((board) => String(board.index) === select.value);
 
 function render() {
@@ -94,6 +98,28 @@ function render() {
   connection.dataset.tone = board?.live ? "green" : "orange";
   for (const button of buttons)
     button.disabled = pending || !board?.actions[button.dataset.action];
+
+  const events = board?.firmwareEvents ?? [];
+  const message = !board ? "No board selected" : board.live
+    ? (events.length ? "" : "Waiting for firmware messages")
+    : (events.length ? "Board offline · showing last received messages" : "Waiting for the board");
+  if (firmwareStatus.textContent !== message)
+    firmwareStatus.textContent = message;
+  const eventKey = JSON.stringify(events);
+  if (eventKey !== renderedEvents) {
+    firmwareEvents.replaceChildren(...events.map(({ timestamp, message }) => {
+      const item = document.createElement("li");
+      const time = document.createElement("time");
+      const text = document.createElement("span");
+      time.dateTime = timestamp;
+      time.textContent = eventTime.format(new Date(timestamp));
+      text.textContent = message;
+      item.append(time, text);
+      return item;
+    }));
+    firmwareEvents.scrollTop = 0;
+    renderedEvents = eventKey;
+  }
 
   for (const { tile, value, fields, format, off } of tiles) {
     const raw = fields.map((field) => board?.telemetry[field]).find((entry) => entry != null);

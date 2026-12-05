@@ -45,6 +45,34 @@ test("backs off an unreachable board and cancels retries when stopped", (t) => {
   assert.equal(board.status(), "IDLE");
 });
 
+test("records recent operational messages from firmware WebSocket debug frames", () => {
+  const plugin = createPlugin(createFakeApp());
+  const first = plugin.createYarrboard("first.local");
+  const second = plugin.createYarrboard("second.local");
+  first._onmessage({ data: JSON.stringify({ debug: "Boost Pump Started\r\nUnrelated diagnostic\nHigh Pressure Pump ON" }) });
+  assert.deepEqual(first.firmwareEvents.map(({ message }) => message), [
+    "High Pressure Pump ON",
+    "Boost Pump Started",
+  ]);
+  assert.ok(Number.isFinite(Date.parse(first.firmwareEvents[0].timestamp)));
+  assert.deepEqual(second.firmwareEvents, []);
+
+  for (let i = 0; i < 50; i++)
+    first.onmessage({ debug: `Run Status: ERR_TEST_${i}` });
+  assert.equal(first.firmwareEvents.length, 40);
+  assert.equal(first.firmwareEvents[0].message, "Run Status: ERR_TEST_49");
+
+  plugin.connections.push(first);
+  const routes = {};
+  plugin.registerWithRouter({ get: (path, handler) => { routes[path] = handler; }, post: () => {} });
+  let payload;
+  const response = { set: () => response, json: (body) => { payload = body; } };
+  routes["/watermakers"]({}, response);
+  const [board] = payload;
+  assert.equal(board.live, false);
+  assert.deepEqual(board.firmwareEvents, first.firmwareEvents);
+});
+
 test("plugin metadata and schema", () => {
   const plugin = createPlugin(createFakeApp());
 
