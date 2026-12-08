@@ -1,5 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const { EventEmitter } = require("node:events");
 const createPlugin = require("../src/index");
 const { createFakeApp, collectDeltas, collectMetas } = require("./helpers");
 
@@ -71,6 +72,171 @@ test("records recent operational messages from firmware WebSocket debug frames",
   const [board] = payload;
   assert.equal(board.live, false);
   assert.deepEqual(board.firmwareEvents, first.firmwareEvents);
+});
+
+test("validates dashboard Start modes and sends the firmware duration in milliseconds", () => {
+  const app = createFakeApp();
+  app.getSelfPath = () => undefined;
+  app.registerPutHandler = () => {};
+  const plugin = createPlugin(app);
+  const board = plugin.createYarrboard("wm.local");
+  board.ws = Object.assign(new EventEmitter(), { readyState: 1 });
+  const sent = [];
+  board.ws.send = (text) => sent.push(JSON.parse(text));
+  board.config = { config: { brineomatic: {
+    tank_level_sensor_type: "API",
+    enable_tank_level_full_check: true,
+  } } };
+  plugin.connections.push(board);
+  const routes = {};
+  plugin.registerWithRouter({
+    get: (path, handler) => { routes[path] = handler; },
+    post: (path, handler) => { routes[path] = handler; },
+  });
+  const response = {
+    set: () => response,
+    status(code) { this.code = code; return this; },
+    json(body) { this.body = body; },
+  };
+  const update = (level) => board.onmessage({ msg: "update", brineomatic: true, status: "IDLE", tank_level: level });
+  const send = (payload) => {
+    response.code = undefined;
+    routes["/watermakers/:index/:action"]({
+      is: () => true,
+      params: { index: "0", action: "start" },
+      body: { host: "wm.local", ...payload },
+    }, response);
+  };
+
+  update(-1);
+  routes["/watermakers"]({}, response);
+  assert.equal(response.body[0].canRunUntilFull, false);
+  send({ mode: "tank-full" });
+  assert.equal(response.code, 409);
+
+  for (const durationMs of [0, -1, 0.1, "1000", 2147483648]) {
+    send({ mode: "duration", durationMs });
+    assert.equal(response.code, 400);
+  }
+  assert.equal(sent.length, 0);
+  send({ mode: "duration", durationMs: 12600000 });
+  assert.deepEqual(sent[0], { cmd: "start_watermaker", duration: 12600000, msgid: 1 });
+  board.onmessage({ msgid: 1, status: "ok" });
+  assert.equal(response.code, 200);
+
+  update(0.44);
+  routes["/watermakers"]({}, response);
+  assert.equal(response.body[0].canRunUntilFull, true);
+  send({ mode: "tank-full" });
+  assert.deepEqual(sent[1], { cmd: "start_watermaker", msgid: 2 });
+  board.onmessage({ msgid: 2, status: "ok" });
+  update(0.44);
+  board.config.config.brineomatic.enable_tank_level_full_check = false;
+  send({ mode: "tank-full" });
+  assert.equal(response.code, 409);
+  assert.equal(sent.length, 2);
+});
+
+test("manual commands require fresh board state and allow only configured actuators", () => {
+  const app = createFakeApp();
+  app.getSelfPath = () => undefined;
+  app.registerPutHandler = () => {};
+  const plugin = createPlugin(app);
+  const board = plugin.createYarrboard("wm.local");
+  board.ws = Object.assign(new EventEmitter(), { readyState: 1 });
+  const sent = [];
+  board.ws.send = (text) => sent.push(JSON.parse(text));
+  board.config = { config: { brineomatic: {
+    boost_pump_control: "RELAY",
+    high_pressure_pump_control: "MODBUS",
+    diverter_valve_control: "DUAL_RELAYS",
+    flush_valve_control: "SERVO",
+    cooling_fan_control: "RELAY",
+  } } };
+  plugin.connections.push(board);
+  const routes = {};
+  plugin.registerWithRouter({
+    get: (path, handler) => { routes[path] = handler; },
+    post: (path, handler) => { routes[path] = handler; },
+  });
+  const response = {
+    set: () => response,
+    status(code) { this.code = code; return this; },
+    json(body) { this.body = body; },
+  };
+  const update = (status) => board.onmessage({
+    msg: "update", brineomatic: true, status, battery_level: 0.75,
+    boost_pump_on: false, high_pressure_pump_on: false, diverter_valve_open: true,
+    flush_valve_open: false, cooling_fan_on: true,
+  });
+  const send = (action, options) => {
+    response.code = undefined;
+    routes["/watermakers/:index/:action"]({
+      is: () => true,
+      params: { index: "0", action },
+      body: { host: "wm.local", ...options },
+    }, response);
+  };
+  const acknowledge = () => {
+    board.onmessage({ msgid: sent.at(-1).msgid, status: "ok" });
+    assert.equal(response.code, 200);
+  };
+
+  send("manual");
+  assert.equal(response.code, 503);
+  update("IDLE");
+  send("actuator", { actuator: "boost_pump", active: true });
+  assert.equal(response.code, 409);
+  send("manual");
+  assert.equal(sent.at(-1).cmd, "manual_watermaker");
+  acknowledge();
+  send("actuator", { actuator: "boost_pump", active: true });
+  assert.equal(response.code, 503);
+
+  update("MANUAL");
+  routes["/watermakers"]({}, response);
+  assert.equal(response.body[0].batteryLevel, 0.75);
+  assert.deepEqual(response.body[0].manualActuators.diverter_valve, { active: true, controllable: true });
+  send("actuator", { actuator: "tank_level", active: true });
+  assert.equal(response.code, 400);
+  for (const [actuator, active, expected] of [
+    ["boost_pump", true, "ON"], ["high_pressure_pump", true, "ON"],
+    ["diverter_valve", false, "CLOSE"], ["flush_valve", true, "OPEN"], ["cooling_fan", false, "OFF"],
+  ]) {
+    update("MANUAL");
+    send("actuator", { actuator, active });
+    assert.equal(sent.at(-1).cmd, "set_watermaker");
+    assert.equal(sent.at(-1)[actuator], expected);
+    acknowledge();
+  }
+  update("MANUAL");
+  board.config.config.brineomatic.boost_pump_control = "MANUAL";
+  send("actuator", { actuator: "boost_pump", active: true });
+  assert.equal(sent.at(-1).boost_pump, "ON");
+  acknowledge();
+  update("MANUAL");
+  board.config.config.brineomatic.boost_pump_control = "NONE";
+  send("actuator", { actuator: "boost_pump", active: true });
+  assert.equal(response.code, 409);
+
+  board.config = {};
+  routes["/watermakers"]({}, response);
+  assert.equal(response.body[0].manualActuators.boost_pump.controllable, true);
+  send("actuator", { actuator: "boost_pump", active: true });
+  assert.equal(sent.at(-1).boost_pump, "ON");
+  acknowledge();
+  update("MANUAL");
+  board.config.has_boost_pump = false;
+  send("actuator", { actuator: "boost_pump", active: true });
+  assert.equal(response.code, 409);
+
+  send("idle");
+  assert.equal(sent.at(-1).cmd, "idle_watermaker");
+  acknowledge();
+  update("IDLE");
+  send("idle");
+  assert.equal(response.code, 409);
+  assert.equal(sent.length, 9);
 });
 
 test("plugin metadata and schema", () => {

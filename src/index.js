@@ -168,18 +168,33 @@ module.exports = function (app) {
           summary: "Send a watermaker command and wait for the board's reply",
           parameters: [
             { name: "index", in: "path", required: true, schema: { type: "integer", minimum: 0 } },
-            { name: "action", in: "path", required: true, schema: { type: "string", enum: ["start", "stop", "flush"] } },
+            { name: "action", in: "path", required: true, schema: { type: "string", enum: ["start", "stop", "flush", "manual", "idle", "actuator"] } },
           ],
           requestBody: {
             required: true,
             content: {
               "application/json": {
-                schema: { type: "object", required: ["host"], properties: { host: { type: "string" } } },
+                schema: {
+                  type: "object",
+                  required: ["host"],
+                  properties: {
+                    host: { type: "string" },
+                    mode: { type: "string", enum: ["tank-full", "duration"], description: "Optional Start mode" },
+                    durationMs: { type: "integer", minimum: 1, maximum: 2147483647, description: "Required for a timed start" },
+                    actuator: {
+                      type: "string",
+                      enum: ["boost_pump", "high_pressure_pump", "diverter_valve", "flush_valve", "cooling_fan"],
+                      description: "Required for individual control in Manual mode",
+                    },
+                    active: { type: "boolean", description: "Desired pump, fan, or valve state in Manual mode" },
+                  },
+                },
               },
             },
           },
           responses: {
             200: { description: "Board acknowledged the command" },
+            400: { description: "Invalid Start or actuator parameters" },
             404: { description: "Unknown board or command" },
             409: { description: "Unavailable command, changed configuration, or firmware rejection" },
             415: { description: "Request requires JSON" },

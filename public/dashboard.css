@@ -35,6 +35,16 @@ button { color: var(--accent); border-color: var(--accent); cursor: pointer; fon
 button[data-action="start"] { --accent: var(--green); }
 button[data-action="stop"] { --accent: var(--red); }
 button[data-action="flush"] { --accent: var(--teal); }
+#manual-open, #manual-back, #manual-enter { --accent: var(--orange); }
+#manual-operation { width: min(660px, calc(100% - 32px)); max-width: none; }
+#manual-enter { margin-top: 8px; }
+.manual-levels, .manual-actuators { display: grid; gap: 8px; }
+.manual-levels { grid-template-columns: repeat(2, 1fr); margin: 14px 0; }
+.manual-actuators { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.manual-actuators button, #manual-advanced { min-height: 64px; --accent: var(--teal); }
+.manual-actuators strong, #manual-advanced small { display: block; margin-top: 4px; }
+#manual-advanced { display: grid; align-content: center; padding: 8px; border: 1px solid var(--line); text-align: center; }
+@media (max-width: 500px) { .manual-actuators { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 button:disabled { opacity: .48; cursor: default; }
 button:not(:disabled):hover { background: #202a2b; }
 :focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
@@ -100,6 +110,16 @@ dialog::backdrop { background: rgb(0 0 0 / 65%); }
 dialog p { color: inherit; margin: 0 0 16px; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
 #confirm-submit { --accent: var(--teal); }
+#start-operation { width: min(540px, calc(100% - 32px)); max-width: none; }
+#start-board { margin-top: 6px; color: var(--muted); }
+.start-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.start-options section { display: grid; align-content: start; gap: 8px; padding: 12px; border: 1px solid var(--line); }
+.start-options h3, .start-options p { margin: 0; }
+.start-options button { --accent: var(--green); }
+#start-hours { min-width: 0; width: 100%; padding: 8px; font: inherit; }
+@media (max-width: 460px) {
+  .start-options { grid-template-columns: 1fr; }
+}
 @media (max-width: 690px) {
   .detail { grid-template-columns: 1fr; }
   .control-box { grid-template-columns: 1fr; }

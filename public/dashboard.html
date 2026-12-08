@@ -29,6 +29,7 @@
               <button data-action="start" disabled>Start</button>
               <button data-action="stop" disabled>Stop</button>
               <button data-action="flush" disabled>Flush</button>
+              <button id="manual-open" type="button" disabled>Manual</button>
             </div>
           </div>
           <div id="feedback" role="status" hidden></div>
@@ -51,6 +52,50 @@
         </section>
       </div>
     </main>
+    <dialog id="manual-operation" aria-labelledby="manual-heading">
+      <div class="section-heading">
+        <h2 id="manual-heading">Manual Watermaker Controls</h2>
+        <button id="manual-back" type="button" autofocus>Back</button>
+      </div>
+      <p id="manual-mode"></p>
+      <p id="manual-warning">Manual mode commands individual components without the automatic run sequence.</p>
+      <button id="manual-enter" type="button">Enter Manual Mode</button>
+      <p id="manual-feedback" role="status" hidden></p>
+      <dl class="manual-levels">
+        <div><dt>Tank level</dt><dd id="manual-tank">—</dd></div>
+        <div><dt>Battery level</dt><dd id="manual-battery">—</dd></div>
+      </dl>
+      <div class="manual-actuators">
+        <button type="button" role="switch" aria-checked="false" aria-label="Boost Pump" data-actuator="boost_pump" disabled>Boost Pump <strong></strong></button>
+        <button type="button" role="switch" aria-checked="false" aria-label="High Pressure Pump" data-actuator="high_pressure_pump" disabled>High Pressure Pump <strong></strong></button>
+        <button type="button" role="switch" aria-checked="false" aria-label="Diverter Valve to Overboard" data-actuator="diverter_valve" disabled>Diverter Valve <strong></strong></button>
+        <button type="button" role="switch" aria-checked="false" aria-label="Open Flush Valve" data-actuator="flush_valve" disabled>Flush Valve <strong></strong></button>
+        <button type="button" role="switch" aria-checked="false" aria-label="Cooling Fan" data-actuator="cooling_fan" disabled>Cooling Fan <strong></strong></button>
+        <a id="manual-advanced" href="index.html?proxy=1">Advanced Mode <small>Device interface</small></a>
+      </div>
+    </dialog>
+    <dialog id="start-operation" aria-labelledby="start-heading">
+      <form method="dialog">
+        <h2 id="start-heading">Start Watermaker</h2>
+        <p id="start-board"></p>
+        <div class="start-options">
+          <section aria-labelledby="tank-full-heading">
+            <h3 id="tank-full-heading">Run until full</h3>
+            <p id="tank-full-description">Run until the tank reaches its configured full level.</p>
+            <button id="start-until-full" type="button">Start until full</button>
+          </section>
+          <section aria-labelledby="timed-run-heading">
+            <h3 id="timed-run-heading">Timed run</h3>
+            <label for="start-hours">Run time in hours</label>
+            <input id="start-hours" type="number" step="any" inputmode="decimal" required />
+            <button id="start-timed" value="duration">Start timed run</button>
+          </section>
+        </div>
+        <div class="dialog-actions">
+          <button value="cancel" formnovalidate autofocus>Cancel</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="confirm-operation" aria-labelledby="confirm-message">
       <form method="dialog">
         <p id="confirm-message"></p>

@@ -9,6 +9,26 @@ const firmwareStatus = document.querySelector("#firmware-status");
 const firmwareEvents = document.querySelector("#firmware-events");
 const eventTime = new Intl.DateTimeFormat(undefined, { timeStyle: "medium" });
 const buttons = [...document.querySelectorAll("[data-action]")];
+const startDialog = document.querySelector("#start-operation");
+const startBoard = document.querySelector("#start-board");
+const startUntilFull = document.querySelector("#start-until-full");
+const tankFullDescription = document.querySelector("#tank-full-description");
+const startHours = document.querySelector("#start-hours");
+const startTimed = document.querySelector("#start-timed");
+const manualDialog = document.querySelector("#manual-operation");
+const manualOpen = document.querySelector("#manual-open");
+const manualBack = document.querySelector("#manual-back");
+const manualEnter = document.querySelector("#manual-enter");
+const manualMode = document.querySelector("#manual-mode");
+const manualWarning = document.querySelector("#manual-warning");
+const manualFeedback = document.querySelector("#manual-feedback");
+const manualTank = document.querySelector("#manual-tank");
+const manualBattery = document.querySelector("#manual-battery");
+const manualButtons = [...document.querySelectorAll("[data-actuator]")];
+const manualLabels = {
+  diverter_valve: ["To tank", "Overboard"],
+  flush_valve: ["Closed", "Open"],
+};
 const confirmation = document.querySelector("#confirm-operation");
 const confirmMessage = document.querySelector("#confirm-message");
 const confirmSubmit = document.querySelector("#confirm-submit");
@@ -73,7 +93,37 @@ let loadError = "";
 let previousOptions = "";
 let refreshId = 0;
 let renderedEvents = "";
+let startTarget;
+let manualTarget;
 const selected = () => boards.find((board) => String(board.index) === select.value);
+const manualBoard = (board = selected()) =>
+  board?.index === manualTarget?.index && board?.host === manualTarget?.host ? board : undefined;
+
+function renderManual(board) {
+  manualOpen.disabled = pending || !(board?.actions.manual || board?.actions.idle);
+  if (!manualDialog.open)
+    return;
+  const target = manualBoard(board);
+  const status = target?.telemetry.status;
+  manualMode.textContent = status ? `Mode: ${status}` : "Waiting for live board status";
+  manualBack.disabled = pending || !status;
+  manualEnter.hidden = status === "MANUAL";
+  manualWarning.hidden = status === "MANUAL";
+  manualEnter.disabled = pending || !target?.actions.manual;
+  for (const [element, level] of [[manualTank, target?.telemetry.tank_level], [manualBattery, target?.batteryLevel]]) {
+    element.textContent = Number.isFinite(level) && level >= 0 && level <= 1
+      ? `${number.format(level * 100)}%` : "No data";
+  }
+  for (const button of manualButtons) {
+    const key = button.dataset.actuator;
+    const state = target?.manualActuators?.[key];
+    button.disabled = pending || !target?.actions.actuator || !state?.controllable;
+    button.setAttribute("aria-checked", String(state?.active === true));
+    const labels = manualLabels[key] ?? ["Off", "On"];
+    button.querySelector("strong").textContent = typeof state?.active === "boolean"
+      ? labels[+state.active] : "No data";
+  }
+}
 
 function render() {
   const options = JSON.stringify(boards.map(({ index, name, host }) => [index, name, host]));
@@ -98,6 +148,15 @@ function render() {
   connection.dataset.tone = board?.live ? "green" : "orange";
   for (const button of buttons)
     button.disabled = pending || !board?.actions[button.dataset.action];
+  renderManual(board);
+  if (startTarget) {
+    const ready = board?.index === startTarget.index && board?.host === startTarget.host && board.actions.start;
+    startUntilFull.disabled = !ready || !board.canRunUntilFull;
+    startTimed.disabled = !ready;
+    tankFullDescription.textContent = board?.canRunUntilFull
+      ? "Run until the tank reaches its configured full level."
+      : "Requires a valid tank level and the board’s tank-full check.";
+  }
 
   const events = board?.firmwareEvents ?? [];
   const message = !board ? "No board selected" : board.live
@@ -170,9 +229,10 @@ async function refresh() {
 }
 
 function announce(text, tone) {
-  feedback.hidden = false;
-  feedback.textContent = text;
-  feedback.dataset.tone = tone;
+  const element = manualDialog.open ? manualFeedback : feedback;
+  element.hidden = false;
+  element.textContent = text;
+  element.dataset.tone = tone;
 }
 
 select.addEventListener("change", () => {
@@ -189,43 +249,116 @@ async function confirmOperation(label, board) {
   return confirmation.returnValue === "confirm";
 }
 
+startDialog.querySelector("form").addEventListener("submit", (event) => {
+  if (event.submitter?.value !== "duration")
+    return;
+  const durationMs = Math.round(startHours.valueAsNumber * 3600000);
+  if (!Number.isInteger(durationMs) || durationMs < 1 || durationMs > 2147483647) {
+    event.preventDefault();
+    startHours.setCustomValidity("Enter a positive duration of up to 596 hours.");
+    startHours.reportValidity();
+  }
+});
+startHours.addEventListener("input", () => startHours.setCustomValidity(""));
+startUntilFull.addEventListener("click", () => startDialog.close("tank-full"));
+
+async function chooseStartMode(board) {
+  startTarget = board;
+  startDialog.returnValue = "";
+  startHours.value = "";
+  startHours.setCustomValidity("");
+  startBoard.textContent = board.name || board.host;
+  render();
+  startDialog.showModal();
+  await new Promise((resolve) => startDialog.addEventListener("close", resolve, { once: true }));
+  startTarget = undefined;
+  if (startDialog.returnValue === "tank-full")
+    return { mode: "tank-full" };
+  if (startDialog.returnValue === "duration")
+    return { mode: "duration", durationMs: Math.round(startHours.valueAsNumber * 3600000) };
+  return null;
+}
+
 for (const button of buttons) {
   button.addEventListener("click", async () => {
     const board = selected();
     const { action } = button.dataset;
     if (pending || !board?.actions[action])
       return;
+    let options;
     if (action !== "stop") {
-      if (confirmation.open || !await confirmOperation(button.textContent, board))
+      if (confirmation.open || startDialog.open)
         return;
+      if (action === "start") {
+        options = await chooseStartMode(board);
+        if (!options)
+          return;
+      } else if (!await confirmOperation(button.textContent, board)) {
+        return;
+      }
       const current = selected();
       if (pending || current?.host !== board.host || current?.index !== board.index || !current.actions[action])
         return;
     }
-    pending = true;
-    announce("Waiting for the watermaker to acknowledge…", "teal");
+    await sendCommand(board, action, options);
+  });
+}
+
+async function sendCommand(board, action, options) {
+  if (pending || !board?.actions[action])
+    return false;
+  pending = true;
+  announce("Waiting for the watermaker to acknowledge…", "teal");
+  render();
+  try {
+    const response = await fetch(`${root}/${board.index}/${action}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ host: board.host, ...options }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (response.status === 401 || response.status === 403)
+      throw new Error("Sign in to Signal K with write access to send commands.");
+    const result = await response.json();
+    if (!response.ok)
+      throw new Error(result.message);
+    announce(result.message, "green");
+    return true;
+  } catch (error) {
+    announce(error.name === "TimeoutError" || error instanceof TypeError
+      ? "Command result unavailable. Check watermaker status before retrying." : error.message, "red");
+    return false;
+  } finally {
+    await refresh();
+    pending = false;
     render();
-    try {
-      const response = await fetch(`${root}/${board.index}/${action}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ host: board.host }),
-        signal: AbortSignal.timeout(8000),
-      });
-      if (response.status === 401 || response.status === 403)
-        throw new Error("Sign in to Signal K with write access to send commands.");
-      const result = await response.json();
-      if (!response.ok)
-        throw new Error(result.message);
-      announce(result.message, "green");
-    } catch (error) {
-      announce(error.name === "TimeoutError" || error instanceof TypeError
-        ? "Command result unavailable. Check watermaker status before retrying." : error.message, "red");
-    } finally {
-      await refresh();
-      pending = false;
-      render();
-    }
+  }
+}
+
+manualOpen.addEventListener("click", () => {
+  manualTarget = selected();
+  manualFeedback.hidden = true;
+  manualDialog.showModal();
+  render();
+});
+manualEnter.addEventListener("click", () => sendCommand(manualBoard(), "manual"));
+manualBack.addEventListener("click", async () => {
+  const board = manualBoard();
+  if (!board?.actions.idle || await sendCommand(board, "idle"))
+    manualDialog.close();
+});
+manualDialog.addEventListener("cancel", (event) => {
+  if (pending || manualBoard()?.telemetry.status === "MANUAL")
+    event.preventDefault();
+});
+manualDialog.addEventListener("close", () => { manualTarget = undefined; });
+for (const button of manualButtons) {
+  button.addEventListener("click", () => {
+    const board = manualBoard();
+    const actuator = button.dataset.actuator;
+    const state = board?.manualActuators?.[actuator];
+    if (state?.controllable)
+      sendCommand(board, "actuator", { actuator, active: !state.active });
   });
 }
 
